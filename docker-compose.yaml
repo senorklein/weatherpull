@@ -1,0 +1,17 @@
+services:
+  api:
+    build: .
+    ports:
+      - "4001:4001"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4001"
+      PYTHONPATH: "/app"
+    volumes:
+      - sqlite_data:/app/data
+      - .:/app
+    command: sh -c "python server/weather_pull.py & python main.py"
+    restart: unless-stopped
+
+volumes:
+  sqlite_data:

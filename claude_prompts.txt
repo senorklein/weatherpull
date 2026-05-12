@@ -1,0 +1,126 @@
+Weather pull
+
+
+Git repo
+Docker environment
+Python3
+
+
+-------------- prompts I used in order below ------------------
+
+This directory will be a git repo, you do not need to check in this repo yet.
+It will contain a python fastapi environment.  It will use sqlite as its database backend.
+It will have the following directories:   1. handlers: for holding the api endpoints
+2. logic: for dealing with business logic
+3. dblogic: for holding the code that will each table created in sqllite as well as the queries/updates.
+4. server: this will hold a separate
+5. Util: this will hold called to external vendors
+
+Handlers should have an example handler named ping which on a GET http request should return 200
+Dblogic should have an example table file named dbping.py for a table named ping.  The dbping.py should contain both insert and select all as examples.
+
+The root directory should have a config.py with a dictionary containing the host and port that fastapi should start on (it should default to 127.0.0.1 and 4001).
+The main.py should start the fastapi with that host and port.
+
+The project should have a Dockerfile and docker-compose.yaml that configures a docker container to run the fast api and expose the port that is set in the config.py
+
+
+The server directory should have a server python file called example_server.py which has a main function to start up and runs an example_execute function.  This example function will sleep for 60 seconds and then log “ping” to a log file called example_server.log
+
+
+Now..
+
+Add a new table into dblogic named weather_log.
+Table structure:
+	ID - primary key - unsigned integer
+	latlong - varchar(20)
+	date - date
+	hour - unsigned integer
+	temperature - integer
+	unit - charchar(10)
+
+Please create a storage class named WeatherLog that contains variables that match the table weather_log
+
+Create an insert function that takes a WeatherLog parameter and inserts into the weather_log table
+Create a select_by_latlong_date_hour(latlong, date, hour) that returns all rows in a list of WeatherLog that match that criteria.
+
+
+
+In util I need a function to pull the weather unit and temperature per hour from the following api.
+https://api.weather.gov/points/<lat>,<lon>   where the lat and lon are provided as a function parameter.
+This api returns json where you then have to pull the coordinates value from gridX and gridY from:
+    "properties": {
+        "@id": "https://api.weather.gov/points/39.7456,-97.0892",
+        "@type": "wx:Point",
+        "cwa": "TOP",
+        "type": "land",
+        "forecastOffice": "https://api.weather.gov/offices/TOP",
+        "gridId": "TOP",
+        "gridX": 32,
+        "gridY": 81,
+
+Then use the coordinates for another call to https://api.weather.gov/gridpoints/TOP/<coord1>,<coord2>/forecast/hourly
+Where coord1 and coord2 are the values in coordinates.
+
+Then you can take for each item in “periods”
+The following:   	starttime
+     	endtime
+	hour
+	temperature
+	temperatureUnit
+
+Take that list and return it as a list of dictionaries.
+
+Create a pytest in the directory test that tests the util.get_hourly_forecast with the lat long values (-97.0892,39.7456)
+
+
+Logic
+
+Create a file in logic named weather_pull.py   weather_pull.py will have a function named weather_pull that accepts a lat, long variable.  It will use util/weather.get_hourly_forecast to get the list of values representing the hourly forecast for the current date / time.
+It should then build a list of WeatherLog objects to insert and use dblogic/dbweather.py’s insert function to insert new rows for each of the items in the list.
+For the WeatherLog object:
+	ID - should. Be empty
+	date - should be the date portion of the starttime value from the period in the list
+	hour - should be the hour value from the period in the list
+	temperature - the temperature returned from the period in the list
+	unit - the temperatureUnit returned from the period in the list 
+It should also return the inserted list.
+
+Add a test in test directory that tests the logic/weather_pull.py function using lat = 39.7456
+lon = -97.0892
+
+Server
+Take the file server/weather_pull.py and update the function weather_pull() to:
+      call logic.weather_pull
+      Log to the log file how many records pulled
+      Then sleep for the interval defined in config.py worker_pull->interval_seconds and then to wake up and restart
+
+
+Handler
+Create a new handler file called weather.py.  this handler will have one endpoint called “/weather” it maps to a function that will accept a GET variables for lat, Lon, date, and hour
+ Lat - a latitude
+ Lon - a longitude
+ Date - a date
+ Hour - the hour of day
+The handler will take these variables and query /dblogic/dbweather.py’s function select_by_latlong_date_hour
+ It will take the list of returns and then return a json with:       {
+          “High_temp”: “<value>”,
+          “low_temp”: “<value>”,
+          “Unit”: “<value>”
+     }
+  high_temp is the largest temperature returned in the list
+  low_temp is the lowest temperature returned in the list
+   Unit is the value of the temperature_unit for the highest_temp
+
+Create a pytest in the test directory that tests the /weather handler by:
+1. Gets the current date and hour in UTC
+2. Prepares the date by running  logic/weather_pull.py function using lat = 39.7456
+lon = -97.0892
+3. Makes a call to /weather with the variables: current date, current hour, the lat long sent into weather_pull.py.
+
+
+Create a readme.md with instructions for starting the docker compose system and an explanation of the server
+
+Add a comment above each function describing what it is going to do
+
+ create a .gitignore file for appropriate files for a python codebase and sqlite db
