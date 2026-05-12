@@ -5,6 +5,9 @@ Git repo
 Docker environment
 Python3
 
+ASSUMPTIONS: This is not a scaling production worthy system.  The application, api, storage and external api dependencies would
+require much larger scaling designs and more thought put into it than 4 hours.
+
 
 -------------- prompts I used in order below ------------------
 
